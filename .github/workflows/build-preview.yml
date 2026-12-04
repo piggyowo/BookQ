@@ -103,7 +103,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         working-directory: BookQAndroid
-        run: ./gradlew assembleDebug --console=plain
+        run: gradle assembleDebug --console=plain
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
