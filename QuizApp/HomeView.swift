@@ -40,6 +40,12 @@ struct HomeView: View {
 
     // MARK: - 顶栏
 
+    /// 0…1：顶部标题的收起进度，60pt 后不再变化。
+    private var headProgress: CGFloat {
+        let clamped = min(max(headScroll, 0), 180)
+        return clamped * (1.0 / 180.0)
+    }
+
     private var topBar: some View {
         HStack(spacing: 11) {
             BrandMark(size: 42)
@@ -52,8 +58,8 @@ struct HomeView: View {
                     .tracking(1.4)
                     .foregroundColor(Palette.muted)
             }
-            .scaleEffect(1 - min(headScroll, 180) / 180 * 0.16, anchor: .leading)
-            .opacity(1 - min(headScroll, 180) / 180 * 0.32)
+            .scaleEffect(1 - headProgress * 0.16, anchor: .leading)
+            .opacity(1 - Double(headProgress) * 0.32)
             Spacer(minLength: 8)
             Button {
                 store.screen = .wrong
