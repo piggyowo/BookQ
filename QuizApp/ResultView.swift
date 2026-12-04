@@ -5,6 +5,8 @@ struct ResultView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showAll = false
     @State private var expanded = false
+    // 交卷那一刻分数从 0 滚上去，不是直接跳出来。
+    @State private var shownPercent = 0
 
     private var compact: Bool { sizeClass == .compact }
 
@@ -13,6 +15,13 @@ struct ResultView: View {
             PaperBackground()
             if let result = store.result {
                 content(result)
+                    .onAppear {
+                        shownPercent = 0
+                        withAnimation(BookQMotion.animation(BookQMotion.spring)) {
+                            shownPercent = result.percent
+                        }
+                        if result.percent >= 60 { Haptic.success() } else { Haptic.warning() }
+                    }
             } else {
                 VStack(spacing: 14) {
                     Text("还没有本轮结果")
@@ -125,14 +134,15 @@ struct ResultView: View {
             Circle()
                 .stroke(Color.white.opacity(0.12), lineWidth: 13)
             Circle()
-                .trim(from: 0, to: CGFloat(result.percent) / 100)
+                .trim(from: 0, to: CGFloat(shownPercent) / 100)
                 .stroke(color, style: StrokeStyle(lineWidth: 13, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 2) {
-                Text("\(result.percent)")
+                Text("\(shownPercent)")
                     .font(.quizSerif(compact ? 44 : 52))
                     .foregroundColor(.white)
                     .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(shownPercent)))
                 Text("正确率")
                     .font(.quizSans(10))
                     .tracking(2)
@@ -204,7 +214,7 @@ struct ResultView: View {
         ) {
             statCard("正确", "\(result.correct)", "题")
             statCard("错误", "\(max(0, result.total - result.correct))", "题")
-            statCard("正确率", "\(result.percent)", "%")
+            statCard("正确率", "\(shownPercent)", "%")
             statCard("错题本累计", "\(store.wrongIDs.count)", "题")
         }
     }
@@ -291,7 +301,7 @@ struct ResultView: View {
                 }
                 if items.count > 8 {
                     Button(expanded ? "收起" : "展开全部 \(items.count) 条") {
-                        withAnimation(.easeOut(duration: 0.2)) {
+                        withAnimation(BookQMotion.animation(BookQMotion.snappy)) {
                             expanded.toggle()
                         }
                     }

@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import UIKit
 
 // MARK: - 颜色
 
@@ -394,25 +395,43 @@ struct GhostPillStyle: ButtonStyle {
 struct ChipButton: View {
     let title: String
     let selected: Bool
+    var namespace: Namespace.ID? = nil
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptic.select()
+            action()
+        } label: {
             Text(title)
                 .font(.quizSans(13.5, weight: .medium))
                 .foregroundColor(selected ? .white : Palette.ink2)
                 .padding(.horizontal, 15)
                 .padding(.vertical, 9)
-                .background(
+                .background(chipBackground)
+        }
+        .buttonStyle(PressScaleStyle(scale: 0.96, haptic: false))
+        .animation(BookQMotion.animation(BookQMotion.snappy), value: selected)
+    }
+
+    @ViewBuilder
+    private var chipBackground: some View {
+        if selected, let namespace {
+            // 选中的胶囊在几个筛选项之间滑过去，而不是原地变色。
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Palette.primary)
+                .matchedGeometryEffect(id: "chipHighlight", in: namespace)
+        } else if selected {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Palette.primary)
+        } else {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Palette.track)
+                .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(selected ? Palette.primary : Palette.track)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(selected ? Palette.primary : Palette.line, lineWidth: 1)
-                        )
+                        .stroke(Palette.line, lineWidth: 1)
                 )
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -444,23 +463,31 @@ func formatDuration(_ seconds: TimeInterval) -> String {
 
 struct BottomTabBar: View {
     @EnvironmentObject var store: QuizStore
+    @Namespace private var tabNS
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { tab in
                 Button {
                     if store.screen == .wrong { store.goHome() }
+                    if store.selectedTab != tab { Haptic.select() }
                     store.selectedTab = tab
                 } label: {
                     VStack(spacing: 4) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(store.selectedTab == tab ? Palette.primary.opacity(0.10) : Color.clear)
-                                .frame(width: 38, height: 30)
+                            if store.selectedTab == tab {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(Palette.primary.opacity(0.10))
+                                    .frame(width: 38, height: 30)
+                                    .matchedGeometryEffect(id: "tabHighlight", in: tabNS)
+                            }
                             Image(systemName: tab.icon)
                                 .font(.system(size: 18, weight: store.selectedTab == tab ? .semibold : .regular))
                                 .foregroundColor(store.selectedTab == tab ? Palette.primary : Palette.muted)
+                                .symbolEffect(.bounce, value: store.selectedTab == tab)
                         }
+                        .frame(width: 38, height: 30)
+
                         HStack(spacing: 3) {
                             Text(tab.title)
                                 .font(.quizSans(11.5, weight: store.selectedTab == tab ? .semibold : .regular))
@@ -472,18 +499,20 @@ struct BottomTabBar: View {
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 1)
                                     .background(Capsule().fill(Palette.track))
+                                    .contentTransition(.numericText())
                             }
                         }
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressScaleStyle(scale: 0.94, haptic: false))
             }
         }
         .padding(.horizontal, 14)
         .padding(.top, 9)
         .padding(.bottom, 7)
+        .animation(BookQMotion.animation(BookQMotion.snappy), value: store.selectedTab)
         .background(
             Palette.card.opacity(0.97)
                 .overlay(
@@ -583,5 +612,108 @@ struct RingProgress: View {
                 .foregroundColor(Palette.cream)
         }
         .frame(width: size, height: size)
+    }
+}
+
+// MARK: - 动效令牌
+
+/// 全 App 只有这几条曲线。页面里只引用名字，不再各写各的时长，
+/// 以后觉得整体偏慢或偏软，改这里一处就行。
+enum BookQMotion {
+    /// 系统开了「减弱动态效果」时，所有自定义动效退化成短淡入。
+    static var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
+
+    /// 日常默认：点按、胶囊滑动、开关。
+    static let snappy = Animation.spring(response: 0.32, dampingFraction: 0.86)
+    /// 强调：打开详情、交卷出分、弹层。
+    static let spring = Animation.spring(response: 0.46, dampingFraction: 0.82)
+    /// 二级页推入与返回，沿用已确认的那套手感。
+    static let page = Animation.spring(response: 0.42, dampingFraction: 0.92)
+    /// 纯淡入淡出。
+    static let fade = Animation.easeInOut(duration: 0.16)
+    /// 按下比抬起略快，手指才觉得跟手。
+    static let press = Animation.spring(response: 0.26, dampingFraction: 0.7)
+
+    static func animation(_ base: Animation) -> Animation {
+        reduceMotion ? fade : base
+    }
+}
+
+// MARK: - 触感
+
+/// 三档触感，对应三类动作。别在页面里直接 new 生成器。
+enum Haptic {
+    static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func rigid() { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
+    static func select() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+}
+
+// MARK: - 按压反馈
+
+/// 卡片/按钮按下时轻微收紧再回弹，抬手的曲线比按下软一点。
+struct PressScaleStyle: ButtonStyle {
+    var scale: CGFloat = 0.975
+    var haptic: Bool = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(
+                BookQMotion.animation(configuration.isPressed ? BookQMotion.press : BookQMotion.snappy),
+                value: configuration.isPressed
+            )
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed && haptic { Haptic.tap() }
+            }
+    }
+}
+
+// MARK: - 骨架屏
+
+struct SkeletonBlock: View {
+    var width: CGFloat? = nil
+    var height: CGFloat = 12
+    var radius: CGFloat = 6
+    @State private var dim = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Palette.track)
+            .frame(width: width, height: height)
+            .opacity(dim ? 0.45 : 1)
+            .animation(
+                .easeInOut(duration: 0.9).repeatForever(autoreverses: true),
+                value: dim
+            )
+            .onAppear { dim = true }
+    }
+}
+
+/// 题库列表的占位卡：形状跟真卡一致，加载完换成内容不会跳版。
+struct SkeletonBankCard: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Palette.track)
+                .frame(width: 4, height: 42)
+            SkeletonBlock(width: 38, height: 42, radius: 10)
+            VStack(alignment: .leading, spacing: 7) {
+                SkeletonBlock(width: 132, height: 13)
+                SkeletonBlock(width: 88, height: 10)
+            }
+            Spacer(minLength: 6)
+            SkeletonBlock(width: 40, height: 16, radius: 8)
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Palette.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Palette.line, lineWidth: 1)
+                )
+        )
     }
 }

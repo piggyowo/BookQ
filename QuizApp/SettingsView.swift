@@ -583,7 +583,7 @@ struct SettingsView: View {
 
     private func entryRow(icon: String, title: String, detail: String, value: String, page target: SettingsPage) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.18)) { page = target }
+            withAnimation(BookQMotion.animation(BookQMotion.snappy)) { page = target }
         } label: {
             HStack(spacing: 11) {
                 iconBadge(icon, color: Palette.primary)

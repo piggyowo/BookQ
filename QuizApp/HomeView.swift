@@ -4,6 +4,8 @@ struct HomeView: View {
     @EnvironmentObject var store: QuizStore
     @State private var showSetup = false
     @State private var presetBankID: UUID?
+    // 顶部标题随滚动轻微缩小压暗，和列表卡片的进出缩放是同一套节奏。
+    @State private var headScroll: CGFloat = 0
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -22,6 +24,11 @@ struct HomeView: View {
             .padding(.horizontal, 18)
             .padding(.top, 8)
             .padding(.bottom, 26)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geo in
+            geo.contentOffset.y + geo.contentInsets.top
+        } action: { _, value in
+            headScroll = min(max(value, 0), 240)
         }
         .background(PaperBackground())
         .sheet(isPresented: $showSetup) {
@@ -45,6 +52,8 @@ struct HomeView: View {
                     .tracking(1.4)
                     .foregroundColor(Palette.muted)
             }
+            .scaleEffect(1 - min(headScroll, 180) / 180 * 0.16, anchor: .leading)
+            .opacity(1 - min(headScroll, 180) / 180 * 0.32)
             Spacer(minLength: 8)
             Button {
                 store.screen = .wrong
@@ -252,7 +261,7 @@ struct HomeView: View {
                         .padding(.vertical, 12)
                         .background(Capsule().fill(Palette.cream))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScaleStyle(scale: 0.96))
 
                     if !store.wrongIDs.isEmpty {
                         Button {
@@ -300,7 +309,7 @@ struct HomeView: View {
                     } label: {
                         bankRow(bank, index: index)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScaleStyle(scale: 0.985))
 
                     if index != recent.count - 1 {
                         Rectangle()

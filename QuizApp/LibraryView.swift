@@ -34,42 +34,31 @@ struct LibraryView: View {
     @EnvironmentObject var store: QuizStore
 
     @State private var activeSheet: LibrarySheet?
-    @State private var detailBankID: UUID?
+    @State private var path: [UUID] = []
+    @Namespace private var zoomNS
+    @Namespace private var filterNS
     @State private var importError: String?
     @State private var loading = false
     @State private var search = ""
     @State private var filter: LibraryFilter = .all
 
     var body: some View {
-        libraryHome
-            .paperPush(
-                isPresented: Binding(
-                    get: { detailBankID != nil },
-                    set: { if !$0 { detailBankID = nil } }
-                )
-            ) {
-                if let detailBankID {
-                    BankDetailView(bankID: detailBankID) {
-                        self.detailBankID = nil
+        NavigationStack(path: $path) {
+            libraryHome
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: UUID.self) { bankID in
+                    BankDetailView(bankID: bankID) {
+                        if !path.isEmpty { path.removeLast() }
                     }
+                    // iOS 18 原生 zoom：详情从被点的那张卡的位置长出来，
+                    // 返回时缩回卡片，全程 1:1 渲染、不压扁内容。
+                    .navigationTransition(.zoom(sourceID: bankID, in: zoomNS))
+                    .toolbar(.hidden, for: .navigationBar)
                 }
-            }
-            .overlay {
-                if loading {
-                    ZStack {
-                        Color.black.opacity(0.18).ignoresSafeArea()
-                        VStack(spacing: 12) {
-                            ProgressView()
-                                .tint(Palette.primary)
-                            Text("正在解析题库…")
-                                .font(.quizSans(13))
-                                .foregroundColor(Palette.ink2)
-                        }
-                        .padding(24)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Palette.card))
-                    }
-                }
-            }
+        }
+        .overlay {
+            if loading { loadingOverlay }
+        }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .importer:
@@ -100,6 +89,29 @@ struct LibraryView: View {
                 Text(importError ?? "")
             }
             .background(PaperBackground())
+    }
+
+    private var loadingOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.16).ignoresSafeArea()
+            VStack(spacing: 14) {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .tint(Palette.primary)
+                        .scaleEffect(0.85)
+                    Text("正在解析题库…")
+                        .font(.quizSans(13))
+                        .foregroundColor(Palette.ink2)
+                }
+                VStack(spacing: 10) {
+                    SkeletonBankCard()
+                    SkeletonBankCard()
+                }
+            }
+            .padding(18)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.card))
+            .padding(.horizontal, 30)
+        }
     }
 
     private var libraryHome: some View {
@@ -291,7 +303,7 @@ struct LibraryView: View {
     private var filterRow: some View {
         HStack(spacing: 8) {
             ForEach(LibraryFilter.allCases) { value in
-                ChipButton(title: value.title, selected: filter == value) {
+                ChipButton(title: value.title, selected: filter == value, namespace: filterNS) {
                     filter = value
                 }
             }
@@ -343,7 +355,7 @@ struct LibraryView: View {
     private func bankCard(_ bank: QuizBank) -> some View {
         let progress = store.bankProgress(bank)
         return Button {
-            detailBankID = bank.id
+            path.append(bank.id)
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
@@ -418,7 +430,13 @@ struct LibraryView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle())
+        .matchedTransitionSource(id: bank.id, in: zoomNS)
+        .scrollTransition(.interactive, axis: .vertical) { content, phase in
+            content
+                .opacity(phase.isIdentity ? 1 : 0.62)
+                .scaleEffect(phase.isIdentity ? 1 : 0.972, anchor: .center)
+        }
     }
 
     // MARK: - 导入卡
@@ -456,6 +474,7 @@ struct LibraryView: View {
                     )
             )
         }
+        .buttonStyle(PressScaleStyle(scale: 0.985))
         .buttonStyle(.plain)
         .padding(.top, 2)
     }

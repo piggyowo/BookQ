@@ -24,8 +24,9 @@ struct PaperPushModifier<Detail: View>: ViewModifier {
     @State private var containerWidth: CGFloat = 1
 
     // “系统感”参数：比原生默认略慢、阻尼更高，收尾不弹跳。
+    // 具体曲线统一放在 BookQMotion 里，这里只留时长用于延后收尾。
     private let motionResponse: Double = 0.42
-    private let motionDamping: Double = 0.92
+    private var pageAnimation: Animation { BookQMotion.animation(BookQMotion.page) }
     private let edgeStartWidth: CGFloat = 24
 
     func body(content: Content) -> some View {
@@ -94,7 +95,7 @@ struct PaperPushModifier<Detail: View>: ViewModifier {
         isDraggingBack = false
         dragOffset = 0
         DispatchQueue.main.async {
-            withAnimation(.spring(response: motionResponse, dampingFraction: motionDamping, blendDuration: 0)) {
+            withAnimation(pageAnimation) {
                 progress = 1
             }
         }
@@ -107,7 +108,7 @@ struct PaperPushModifier<Detail: View>: ViewModifier {
         let width = max(containerWidth, 1)
         // 交互式 pop 的完成时长跟剩余距离相关：已经拖到很右边时，
         // 不应该再从很慢的速度走完全程。
-        withAnimation(.spring(response: motionResponse, dampingFraction: motionDamping, blendDuration: 0)) {
+        withAnimation(pageAnimation) {
             progress = 0
             dragOffset = 0
         }
@@ -157,9 +158,7 @@ struct PaperPushModifier<Detail: View>: ViewModifier {
                     isClosing = true
                     isPresented = false
                 } else {
-                    withAnimation(
-                        .spring(response: motionResponse, dampingFraction: motionDamping, blendDuration: 0)
-                    ) {
+                    withAnimation(pageAnimation) {
                         dragOffset = 0
                     }
                 }

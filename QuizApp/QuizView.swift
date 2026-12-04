@@ -109,7 +109,7 @@ struct QuizView: View {
                 }
 
                 Button {
-                    withAnimation(.easeOut(duration: 0.2)) {
+                    withAnimation(BookQMotion.animation(BookQMotion.snappy)) {
                         store.sheetOpen = true
                     }
                 } label: {
@@ -441,7 +441,7 @@ struct QuizView: View {
                 Color.black.opacity(0.34)
                     .ignoresSafeArea()
                     .onTapGesture {
-                        withAnimation(.easeOut(duration: 0.2)) {
+                        withAnimation(BookQMotion.animation(BookQMotion.snappy)) {
                             store.sheetOpen = false
                         }
                     }
@@ -454,7 +454,7 @@ struct QuizView: View {
                                 .foregroundColor(Palette.ink)
                             Spacer()
                             Button {
-                                withAnimation(.easeOut(duration: 0.2)) {
+                                withAnimation(BookQMotion.animation(BookQMotion.snappy)) {
                                     store.sheetOpen = false
                                 }
                             } label: {
@@ -649,7 +649,7 @@ private struct OptionRow: View {
             )
             .opacity(visual == .dim ? 0.55 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle(scale: 0.985, haptic: false))
         .allowsHitTesting(!locked)
     }
 

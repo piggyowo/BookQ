@@ -31,7 +31,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.22), value: screenKey)
+        .animation(BookQMotion.animation(BookQMotion.fade), value: screenKey)
         .overlay(alignment: .bottom) {
             if let toast = store.toast {
                 ToastView(message: toast)
@@ -70,7 +70,7 @@ struct MainTabsView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 BottomTabBar()
             }
-            .animation(.easeInOut(duration: 0.18), value: store.selectedTab)
+            .animation(BookQMotion.animation(BookQMotion.snappy), value: store.selectedTab)
     }
 
     @ViewBuilder

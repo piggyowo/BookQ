@@ -535,7 +535,7 @@ final class QuizStore: ObservableObject {
         progress[question.id] = item
         persist()
         if haptics {
-            UIImpactFeedbackGenerator(style: correct ? .light : .rigid).impactOccurred()
+            if correct { Haptic.tap() } else { Haptic.rigid() }
         }
     }
 
@@ -898,7 +898,7 @@ final class QuizStore: ObservableObject {
     // MARK: - 提示
 
     func showToast(_ message: String) {
-        withAnimation(.easeOut(duration: 0.2)) {
+        withAnimation(BookQMotion.animation(BookQMotion.snappy)) {
             toast = message
         }
         let current = message
@@ -906,7 +906,7 @@ final class QuizStore: ObservableObject {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard let self = self else { return }
             if self.toast == current {
-                withAnimation(.easeIn(duration: 0.2)) {
+                withAnimation(BookQMotion.animation(BookQMotion.fade)) {
                     self.toast = nil
                 }
             }
