@@ -366,8 +366,8 @@ struct LibraryView: View {
                     ZStack {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(Palette.primary.opacity(0.07))
-                        Image(systemName: "doc.text.fill")
-                            .font(.system(size: 15, weight: .medium))
+                        Image(systemName: "doc.text")
+                            .font(.system(size: 16, weight: .regular))
                             .foregroundColor(Palette.primary)
                     }
                     .frame(width: 38, height: 42)
@@ -753,155 +753,43 @@ struct BankDetailView: View {
         ZStack {
             PaperBackground()
             if let bank = store.bank(id: bankID) {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 18) {
-                        HStack(alignment: .top, spacing: 12) {
-                            Button { onBack() } label: {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundColor(Palette.primary)
-                                    .frame(width: 34, height: 34)
-                                    .background(
-                                        Circle()
-                                            .fill(Palette.card)
-                                            .overlay(Circle().stroke(Palette.line, lineWidth: 1))
-                                    )
-                            }
-                            .buttonStyle(.plain)
+                VStack(spacing: 0) {
+                    header(bank)
 
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("题库详情")
-                                    .font(.quizSerif(24))
-                                    .foregroundColor(Palette.ink)
-                                Text(bank.fileName)
-                                    .font(.quizSans(11))
-                                    .foregroundColor(Palette.muted)
-                            }
-                            Spacer()
-                        }
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            Text("这个题库的全部 \(bank.count) 道题，从上到下滑就是第 1 题到最后一题。")
+                                .font(.quizSans(11))
+                                .foregroundColor(Palette.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 2)
+                                .padding(.bottom, 2)
 
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(bank.colorIndex == 0 ? Palette.primary : Palette.accent)
-                                    Image(systemName: "doc.text.fill")
-                                        .font(.system(size: 20, weight: .medium))
-                                        .foregroundColor(Palette.cream)
+                            ForEach(bank.questions) { question in
+                                questionCard(question)
+                            }
+
+                            HStack(spacing: 8) {
+                                manageButton("重命名", icon: "pencil", danger: false) {
+                                    draftName = bank.name
+                                    showRename = true
                                 }
-                                .frame(width: 52, height: 58)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(bank.name)
-                                        .font(.quizSerif(21))
-                                        .foregroundColor(Palette.ink)
-                                    Text("\(bank.count) 题 · 导入于 \(dateText(bank.importedAt))")
-                                        .font(.quizSans(11))
-                                        .foregroundColor(Palette.muted)
-                                }
-                                Spacer()
-                            }
-
-                            let progress = store.bankProgress(bank)
-                            ProgressTrack(value: progress.percent, height: 6)
-                            HStack {
-                                Text("已作答 \(progress.done) / \(progress.total)")
-                                Spacer()
-                                Text(progress.rate == nil ? "正确率待生成" : "正确率 \(progress.rate ?? 0)%")
-                            }
-                            .font(.quizSans(10.5))
-                            .foregroundColor(Palette.muted)
-                        }
-                        .padding(16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Palette.card)
-                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.line, lineWidth: 1))
-                        )
-
-                        HStack(spacing: 10) {
-                            metric("\(bank.count)", "题目")
-                            metric("\(store.wrongCount(in: bank))", "错题", accent: store.wrongCount(in: bank) > 0)
-                            metric("\(store.bankProgress(bank).done)", "已作答")
-                        }
-
-                        HStack(spacing: 10) {
-                            Button {
-                                draftName = bank.name
-                                showRename = true
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "pencil")
-                                    Text("重命名")
-                                }
-                                .font(.quizSans(12.5, weight: .medium))
-                                .foregroundColor(Palette.primary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 11)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(Palette.primary.opacity(0.07))
-                                )
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                confirmDelete = true
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "trash")
-                                    Text("删除")
-                                }
-                                .font(.quizSans(12.5, weight: .medium))
-                                .foregroundColor(Palette.red)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 11)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .fill(Palette.redBG)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("题目预览")
-                                .font(.quizSans(12, weight: .semibold))
-                                .foregroundColor(Palette.ink2)
-                            ForEach(Array(bank.questions.prefix(5))) { question in
-                                HStack(alignment: .top, spacing: 8) {
-                                    Text(question.num)
-                                        .font(.quizSans(9.5, weight: .medium))
-                                        .foregroundColor(Palette.gold)
-                                        .frame(width: 22, alignment: .trailing)
-                                    Text(question.stem)
-                                        .font(.quizSans(11.5))
-                                        .foregroundColor(Palette.ink2)
-                                        .lineLimit(2)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 0)
-                                    if !question.hasAnswer {
-                                        Text("无答案")
-                                            .font(.quizSans(9))
-                                            .foregroundColor(Palette.accent)
-                                    }
+                                manageButton("删除题库", icon: "trash", danger: true) {
+                                    confirmDelete = true
                                 }
                             }
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Palette.card)
-                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.line, lineWidth: 1))
-                        )
+                            .padding(.top, 8)
 
-                        Text("这里只管理题库，不提供开始入口；练习请回主页开始。")
-                            .font(.quizSans(10.5))
-                            .foregroundColor(Palette.muted)
-                            .padding(.horizontal, 4)
+                            Text("这里只管题库内容，练习请回主页开始。")
+                                .font(.quizSans(10.5))
+                                .foregroundColor(Palette.muted)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.top, 12)
+                                .padding(.bottom, 26)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 2)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 28)
                 }
             } else {
                 Text("题库已不在了")
@@ -928,6 +816,127 @@ struct BankDetailView: View {
         } message: {
             Text("题库和它的答题进度会一起移除，原文件不受影响。")
         }
+    }
+
+    // MARK: - 顶栏
+
+    private func header(_ bank: QuizBank) -> some View {
+        let progress = store.bankProgress(bank)
+        let rateText = progress.rate.map { "\($0)%" } ?? "待生成"
+
+        return HStack(spacing: 9) {
+            Button { onBack() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Palette.primary)
+                    .frame(width: 32, height: 32)
+                    .background(
+                        Circle()
+                            .fill(Palette.card)
+                            .overlay(Circle().stroke(Palette.line, lineWidth: 1))
+                    )
+            }
+            .buttonStyle(PressScaleStyle(scale: 0.94, haptic: false))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(bank.name)
+                    .font(.quizSerif(19))
+                    .foregroundColor(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("导入于 \(dateText(bank.importedAt)) · 正确率 \(rateText)")
+                    .font(.quizSans(10))
+                    .foregroundColor(Palette.muted)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 6)
+
+            Text("\(bank.count) 题")
+                .font(.quizSans(11, weight: .semibold))
+                .foregroundColor(Palette.primary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Palette.primary.opacity(0.07)))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+    }
+
+    // MARK: - 题目卡（跟导入预览同一套）
+
+    private func questionCard(_ question: Question) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("第 \(question.num) 题")
+                    .font(.quizSans(10, weight: .medium))
+                    .foregroundColor(Palette.gold)
+                    .monospacedDigit()
+                if !question.hasAnswer {
+                    Text("无答案")
+                        .font(.quizSans(9.5))
+                        .foregroundColor(Palette.accent)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Palette.amberBG))
+                }
+                Spacer(minLength: 0)
+            }
+
+            Text(question.stem)
+                .font(.quizSans(12.5, weight: .medium))
+                .foregroundColor(Palette.ink)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ForEach(question.options, id: \.self) { option in
+                HStack(alignment: .top, spacing: 5) {
+                    Text(option.first ?? "?")
+                        .font(.quizSans(10, weight: .semibold))
+                        .foregroundColor(Palette.ink2)
+                        .frame(width: 12, alignment: .leading)
+                    Text(option.count > 1 ? option[1] : "")
+                        .font(.quizSans(10.5))
+                        .foregroundColor(Palette.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Palette.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Palette.line, lineWidth: 1)
+                )
+        )
+    }
+
+    private func manageButton(_ title: String, icon: String, danger: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .medium))
+                Text(title)
+                    .font(.quizSans(12, weight: .medium))
+            }
+            .foregroundColor(danger ? Palette.red : Palette.ink2)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(danger ? Palette.redBG : Palette.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .stroke(danger ? Palette.redBG : Palette.line, lineWidth: 1)
+                    )
+            )
+        }
+        .buttonStyle(PressScaleStyle(scale: 0.97))
     }
 
     private func metric(_ value: String, _ label: String, accent: Bool = false) -> some View {

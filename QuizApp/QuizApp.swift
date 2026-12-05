@@ -22,7 +22,7 @@ struct RootView: View {
         ZStack {
             if store.screen == .quiz {
                 QuizView()
-                    .transition(.opacity)
+                    .transition(.asymmetric(insertion: .quizEnter, removal: .opacity))
             } else if store.screen == .result {
                 ResultView()
                     .transition(.opacity)
@@ -31,7 +31,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(BookQMotion.animation(BookQMotion.fade), value: screenKey)
+        .animation(BookQMotion.animation(BookQMotion.page), value: screenKey)
         .overlay(alignment: .bottom) {
             if let toast = store.toast {
                 ToastView(message: toast)

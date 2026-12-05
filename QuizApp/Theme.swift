@@ -446,7 +446,10 @@ struct ToastView: View {
             .padding(.vertical, 11)
             .background(Capsule().fill(Palette.isDark ? Palette.card.opacity(0.96) : Color(hex: "17242f").opacity(0.94)))
             .shadow(color: .black.opacity(0.2), radius: 12, x: 0, y: 6)
-            .transition(.opacity.combined(with: .move(edge: .bottom)))
+            .transition(.asymmetric(
+                insertion: .offset(y: 8).combined(with: .opacity),
+                removal: .opacity
+            ))
     }
 }
 
@@ -466,62 +469,76 @@ struct BottomTabBar: View {
     @Namespace private var tabNS
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 2) {
             ForEach(AppTab.allCases) { tab in
-                Button {
-                    if store.screen == .wrong { store.goHome() }
-                    if store.selectedTab != tab { Haptic.select() }
-                    store.selectedTab = tab
-                } label: {
-                    VStack(spacing: 4) {
-                        ZStack {
-                            if store.selectedTab == tab {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(Palette.primary.opacity(0.10))
-                                    .frame(width: 38, height: 30)
-                                    .matchedGeometryEffect(id: "tabHighlight", in: tabNS)
-                            }
-                            Image(systemName: tab.icon)
-                                .font(.system(size: 18, weight: store.selectedTab == tab ? .semibold : .regular))
-                                .foregroundColor(store.selectedTab == tab ? Palette.primary : Palette.muted)
-                                .symbolEffect(.bounce, value: store.selectedTab == tab)
-                        }
-                        .frame(width: 38, height: 30)
-
-                        HStack(spacing: 3) {
-                            Text(tab.title)
-                                .font(.quizSans(11.5, weight: store.selectedTab == tab ? .semibold : .regular))
-                                .foregroundColor(store.selectedTab == tab ? Palette.primary : Palette.muted)
-                            if tab == .library && !store.banks.isEmpty {
-                                Text("\(store.banks.count)")
-                                    .font(.quizSans(9.5, weight: .semibold))
-                                    .foregroundColor(store.selectedTab == .library ? Palette.primary : Palette.muted)
-                                    .padding(.horizontal, 4)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(Palette.track))
-                                    .contentTransition(.numericText())
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressScaleStyle(scale: 0.94, haptic: false))
+                tabButton(tab)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 9)
-        .padding(.bottom, 7)
-        .animation(BookQMotion.animation(BookQMotion.snappy), value: store.selectedTab)
+        .padding(6)
         .background(
-            Palette.card.opacity(0.97)
+            Capsule(style: .continuous)
+                .fill(Palette.card)
                 .overlay(
-                    Rectangle().fill(Palette.line).frame(height: 1),
-                    alignment: .top
+                    Capsule(style: .continuous)
+                        .stroke(Palette.line, lineWidth: 1)
                 )
-                .ignoresSafeArea(edges: .bottom)
+                .shadow(color: Palette.shadow.opacity(0.14), radius: 16, x: 0, y: 6)
         )
-        .shadow(color: Palette.ink.opacity(0.06), radius: 12, x: 0, y: -4)
+        .padding(.horizontal, 22)
+        .padding(.top, 6)
+        .padding(.bottom, 5)
+        .animation(BookQMotion.animation(BookQMotion.snappy), value: store.selectedTab)
+    }
+
+    private func tabButton(_ tab: AppTab) -> some View {
+        let selected = store.selectedTab == tab
+
+        return Button {
+            if store.screen == .wrong { store.goHome() }
+            if store.selectedTab != tab { Haptic.select() }
+            store.selectedTab = tab
+        } label: {
+            HStack(spacing: 6) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: tab.icon)
+                        .font(.system(size: 19, weight: selected ? .semibold : .regular))
+                        .foregroundColor(selected ? Palette.primary : Palette.muted)
+                        .symbolEffect(.bounce, value: selected)
+                        .frame(width: 22, height: 22)
+
+                    if tab == .library && !store.banks.isEmpty {
+                        Text("\(store.banks.count)")
+                            .font(.quizSans(8.5, weight: .semibold))
+                            .foregroundColor(selected ? .white : Palette.muted)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule().fill(selected ? Palette.primary : Palette.track)
+                            )
+                            .contentTransition(.numericText())
+                            .offset(x: 9, y: -5)
+                    }
+                }
+
+                Text(tab.title)
+                    .font(.quizSans(12, weight: selected ? .semibold : .regular))
+                    .foregroundColor(selected ? Palette.primary : Palette.muted)
+                    .fixedSize()
+            }
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity)
+            .background(
+                ZStack {
+                    if selected {
+                        Capsule(style: .continuous)
+                            .fill(Palette.primary.opacity(0.10))
+                            .matchedGeometryEffect(id: "tabHighlight", in: tabNS)
+                    }
+                }
+            )
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(PressScaleStyle(scale: 0.94, haptic: false))
     }
 }
 
@@ -636,6 +653,70 @@ enum BookQMotion {
 
     static func animation(_ base: Animation) -> Animation {
         reduceMotion ? fade : base
+    }
+}
+
+// MARK: - 转场
+
+/// 做题页从底部上浮进场：位移 26pt、缩放 0.985，配合 page 曲线。
+/// 用 AnimatableModifier 而不是普通 modifier，SwiftUI 才会逐帧插值。
+struct QuizEnterModifier: AnimatableModifier {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(Double(min(1, max(0, progress))))
+            .scaleEffect(0.985 + 0.015 * progress)
+            .offset(y: 26 * (1 - progress))
+    }
+}
+
+extension AnyTransition {
+    static var quizEnter: AnyTransition {
+        .modifier(active: QuizEnterModifier(progress: 0),
+                  identity: QuizEnterModifier(progress: 1))
+    }
+}
+
+/// 一组元素依次落位：第 index 个晚 index * 40ms。
+struct StaggerIn: ViewModifier {
+    var index: Int
+    var appeared: Bool
+    var base: Double = 0.16
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(appeared ? 1 : 0)
+            .offset(y: appeared ? 0 : 8)
+            .animation(
+                BookQMotion.animation(.easeOut(duration: 0.26)
+                    .delay(base + Double(index) * 0.04)),
+                value: appeared
+            )
+    }
+}
+
+/// 统一图标容器：30×30、圆角 9、主色 7% 底。
+struct IconBubble: View {
+    let systemName: String
+    var size: CGFloat = 30
+    var iconSize: CGFloat = 16
+    var tint: Color = Palette.primary
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+                .fill(tint.opacity(0.07))
+            Image(systemName: systemName)
+                .font(.system(size: iconSize, weight: .regular))
+                .foregroundColor(tint)
+        }
+        .frame(width: size, height: size)
     }
 }
 

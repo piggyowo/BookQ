@@ -11,6 +11,9 @@ struct StartQuizSheet: View {
     @State private var size: Int? = nil
     @State private var order: QuizOrder = .sequential
     @State private var initialized = false
+    /// 弹层收完之后再切到做题页：先让这张 sheet 走完下落，
+    /// 页面再从底部上浮进场，两个动作不再同时发生。
+    @State private var pendingStart: (() -> Void)?
 
     var body: some View {
         ZStack {
@@ -116,7 +119,14 @@ struct StartQuizSheet: View {
                     .padding(.horizontal, 4)
 
                     Button {
-                        store.startQuiz(scope: scope, mode: mode, size: size, order: order)
+                        let chosenScope = scope
+                        let chosenMode = mode
+                        let chosenSize = size
+                        let chosenOrder = order
+                        pendingStart = {
+                            store.startQuiz(scope: chosenScope, mode: chosenMode,
+                                            size: chosenSize, order: chosenOrder)
+                        }
                         dismiss()
                     } label: {
                         HStack {
@@ -143,6 +153,12 @@ struct StartQuizSheet: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 28)
+            }
+        }
+        .onDisappear {
+            if let pendingStart {
+                self.pendingStart = nil
+                pendingStart()
             }
         }
         .onAppear {

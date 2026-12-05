@@ -9,7 +9,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 topBar
 
                 if store.banks.isEmpty {
@@ -17,8 +17,7 @@ struct HomeView: View {
                 } else {
                     practiceHero
                     myBanks
-                    weeklyCard
-                    weakSection
+                    statsCard
                 }
             }
             .padding(.horizontal, 18)
@@ -47,47 +46,46 @@ struct HomeView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 11) {
-            BrandMark(size: 42)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("BookQ")
-                    .font(.quizSerif(20))
-                    .foregroundColor(Palette.ink)
-                Text("BOOK Q · 随身练")
-                    .font(.quizSans(9, weight: .medium))
-                    .tracking(1.4)
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("BOOK Q")
+                    .font(.quizSans(9.5, weight: .semibold))
+                    .tracking(2.2)
                     .foregroundColor(Palette.muted)
+                Text("今天练什么")
+                    .font(.quizSerif(26))
+                    .foregroundColor(Palette.ink)
             }
-            .scaleEffect(1 - headProgress * 0.16, anchor: .leading)
-            .opacity(1 - Double(headProgress) * 0.32)
+            .scaleEffect(1 - headProgress * 0.10, anchor: .leading)
+            .opacity(1 - Double(headProgress) * 0.22)
+
             Spacer(minLength: 8)
+
             Button {
                 store.screen = .wrong
             } label: {
-                HStack(spacing: 5) {
+                ZStack(alignment: .topTrailing) {
                     Image(systemName: "bookmark")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text("错题本")
-                        .font(.quizSans(12.5, weight: .medium))
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundColor(Palette.primary)
+                        .frame(width: 34, height: 34)
+                        .background(
+                            Circle()
+                                .fill(Palette.card)
+                                .overlay(Circle().stroke(Palette.line, lineWidth: 1))
+                        )
                     if !store.wrongIDs.isEmpty {
                         Text("\(store.wrongIDs.count)")
-                            .font(.quizSans(10, weight: .semibold))
+                            .font(.quizSans(9, weight: .semibold))
                             .foregroundColor(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
                             .background(Capsule().fill(Palette.accent))
+                            .offset(x: 3, y: -2)
                     }
                 }
-                .foregroundColor(Palette.ink2)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(
-                    Capsule()
-                        .fill(Palette.card.opacity(0.9))
-                        .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
-                )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressScaleStyle(scale: 0.94, haptic: false))
         }
     }
 
@@ -211,7 +209,15 @@ struct HomeView: View {
     private var practiceHero: some View {
         let bank = store.lastBank
         let progress = bank.map { store.bankProgress($0) }
-        let count = store.defaultSize == 0 ? "全部" : "\(store.defaultSize) 道"
+        let total = bank?.count ?? 0
+        let done = progress?.done ?? 0
+        let remaining = max(0, total - done)
+        let startAt = min(done + 1, max(total, 1))
+        let planned = store.defaultSize == 0 ? remaining : min(store.defaultSize, max(remaining, 1))
+        let minutes = max(1, Int((Double(planned) * 0.5).rounded()))
+        let detail = done > 0
+            ? "做到第 \(startAt) 题 · 剩 \(remaining) 题"
+            : "从第 1 题开始 · 共 \(total) 题"
 
         return ZStack(alignment: .topLeading) {
             LinearGradient(
@@ -221,99 +227,93 @@ struct HomeView: View {
             )
             FabricGrid(spacing: 5, opacity: 0.045, light: true)
 
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("TODAY'S PRACTICE")
-                            .font(.quizSans(9.5, weight: .semibold))
-                            .tracking(2)
-                            .foregroundColor(Palette.cream.opacity(0.6))
-                        Text("今天，练 \(count)")
-                            .font(.quizSerif(29))
-                            .foregroundColor(Palette.cream)
-                    }
-                    Spacer(minLength: 10)
-                    if let progress {
-                        RingProgress(value: progress.percent, size: 72, lineWidth: 7)
-                    }
-                }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("继续上次")
+                    .font(.quizSans(9, weight: .semibold))
+                    .tracking(1.8)
+                    .foregroundColor(Palette.cream.opacity(0.58))
 
-                if let bank {
-                    HStack(spacing: 7) {
-                        Image(systemName: "books.vertical.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text(bank.name)
-                            .lineLimit(1)
-                        Text("· 共 \(bank.count) 题")
-                            .foregroundColor(Palette.cream.opacity(0.55))
-                    }
-                    .font(.quizSans(11.5, weight: .medium))
-                    .foregroundColor(Palette.cream.opacity(0.85))
-                }
+                Text(bank?.name ?? "全部题库")
+                    .font(.quizSerif(21))
+                    .foregroundColor(Palette.cream)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .padding(.trailing, 58)
 
-                HStack(spacing: 10) {
+                Text(detail)
+                    .font(.quizSans(11))
+                    .foregroundColor(Palette.cream.opacity(0.68))
+
+                HStack(spacing: 9) {
                     Button {
-                        presetBankID = nil
+                        presetBankID = bank?.id
                         showSetup = true
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 6) {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 11))
+                                .font(.system(size: 9))
                             Text("开始练习")
-                                .font(.quizSans(14.5, weight: .semibold))
+                                .font(.quizSans(13, weight: .semibold))
                         }
                         .foregroundColor(Palette.primary)
-                        .padding(.horizontal, 22)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
                         .background(Capsule().fill(Palette.cream))
                     }
                     .buttonStyle(PressScaleStyle(scale: 0.96))
 
-                    if !store.wrongIDs.isEmpty {
-                        Button {
-                            store.screen = .wrong
-                        } label: {
-                            Text("\(store.wrongIDs.count) 道错题")
-                                .font(.quizSans(11.5))
-                                .foregroundColor(Palette.cream.opacity(0.75))
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    Text("约 \(minutes) 分钟")
+                        .font(.quizSans(10))
+                        .foregroundColor(Palette.cream.opacity(0.6))
                 }
-                .padding(.top, 2)
+                .padding(.top, 7)
             }
-            .padding(22)
+            .padding(18)
         }
-        .frame(minHeight: 212)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: Palette.primary.opacity(0.20), radius: 22, x: 0, y: 12)
+        .frame(minHeight: 176)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: Palette.primary.opacity(0.20), radius: 20, x: 0, y: 10)
+        .overlay(alignment: .topTrailing) {
+            if let progress {
+                RingProgress(value: progress.percent, size: 52, lineWidth: 6)
+                    .padding(.top, 16)
+                    .padding(.trailing, 16)
+            }
+        }
     }
 
     // MARK: - 我的题库
 
     private var myBanks: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .firstTextBaseline) {
                 Text("我的题库")
-                    .font(.quizSerif(19))
+                    .font(.quizSerif(18))
                     .foregroundColor(Palette.ink)
                 Spacer()
-                Button("管理") {
+                Button {
                     store.selectedTab = .library
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("全部 \(store.banks.count)")
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .font(.quizSans(11.5, weight: .medium))
+                    .foregroundColor(Palette.primary)
                 }
-                .font(.quizSans(12.5))
-                .foregroundColor(Palette.primary)
                 .buttonStyle(.plain)
             }
 
+            let recent = Array(store.homeBanks.prefix(3))
+
             VStack(spacing: 0) {
-                let recent = store.homeBanks
                 ForEach(Array(recent.enumerated()), id: \.element.id) { index, bank in
                     Button {
                         presetBankID = bank.id
                         showSetup = true
                     } label: {
-                        bankRow(bank, index: index)
+                        bankRow(bank)
                     }
                     .buttonStyle(PressScaleStyle(scale: 0.985))
 
@@ -321,213 +321,122 @@ struct HomeView: View {
                         Rectangle()
                             .fill(Palette.line2)
                             .frame(height: 1)
-                            .padding(.leading, 16)
+                            .padding(.leading, 52)
                     }
                 }
-
-                if !recent.isEmpty {
-                    DashedDivider()
-                        .padding(.horizontal, 0)
-                }
-
-                Button {
-                    store.selectedTab = .library
-                } label: {
-                    allBanksRow
-                }
-                .buttonStyle(.plain)
             }
-            .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Palette.card)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .stroke(Palette.line, lineWidth: 1)
                     )
             )
         }
     }
 
-    private func bankRow(_ bank: QuizBank, index: Int) -> some View {
+    private func bankRow(_ bank: QuizBank) -> some View {
         let progress = store.bankProgress(bank)
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
+        return HStack(spacing: 10) {
+            IconBubble(systemName: "doc.text")
+
+            VStack(alignment: .leading, spacing: 2) {
                 Text(bank.name)
-                    .font(.quizSans(14, weight: .semibold))
+                    .font(.quizSans(13.5, weight: .semibold))
                     .foregroundColor(Palette.ink)
                     .lineLimit(1)
-                HStack(spacing: 6) {
-                    Text("\(bank.count) 题")
-                    Text("·")
-                    Text(progress.rate == nil ? "未练习" : "正确率 \(progress.rate ?? 0)%")
-                }
-                .font(.quizSans(11))
-                .foregroundColor(Palette.muted)
-                .lineLimit(1)
+                Text(progress.rate == nil
+                     ? "\(bank.count) 题 · 未开始"
+                     : "\(bank.count) 题 · 正确率 \(progress.rate ?? 0)%")
+                    .font(.quizSans(10.5))
+                    .foregroundColor(Palette.muted)
+                    .lineLimit(1)
             }
 
             Spacer(minLength: 8)
 
-            VStack(alignment: .trailing, spacing: 5) {
+            VStack(alignment: .trailing, spacing: 4) {
                 Text("\(Int(progress.percent * 100))%")
-                    .font(.quizSerif(15))
-                    .foregroundColor(Palette.primary)
-                ProgressTrack(value: progress.percent, height: 4)
-                    .frame(width: 54)
+                    .font(.quizSans(10.5, weight: .medium))
+                    .foregroundColor(Palette.ink2)
+                    .monospacedDigit()
+                ProgressTrack(value: progress.percent, height: 3)
+                    .frame(width: 50)
             }
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(Palette.line)
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 13)
-        .padding(.vertical, 12)
-        .contentShape(Rectangle())
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(index % 2 == 0 ? Palette.primary : Palette.accent)
-                .frame(width: 4, height: 42)
-        }
-    }
-
-    private var allBanksRow: some View {
-        HStack(spacing: 10) {
-            AllBanksShelf()
-                .frame(width: 30, height: 33)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("全部题库")
-                    .font(.quizSans(14, weight: .semibold))
-                    .foregroundColor(Palette.ink)
-                Text(store.banks.count > 3
-                     ? "共 \(store.banks.count) 个 · 最近导入 3 个"
-                     : "共 \(store.banks.count) 个")
-                    .font(.quizSans(11))
-                    .foregroundColor(Palette.muted)
-            }
-
-            Spacer(minLength: 8)
-
-            Text("查看全部")
-                .font(.quizSans(11.5, weight: .medium))
-                .foregroundColor(Palette.primary)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(Palette.line)
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 13)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
         .contentShape(Rectangle())
     }
 
-    // MARK: - 本周
+    // MARK: - 本周与薄弱
 
-    private var weeklyCard: some View {
+    private var statsCard: some View {
         let stats = store.weeklyStats
-        return VStack(alignment: .leading, spacing: 13) {
-            HStack {
-                Text("这周的手感")
-                    .font(.quizSerif(18))
-                    .foregroundColor(Palette.ink)
-                Spacer()
-                Text(stats.days == 0 ? "还没开始" : "练了 \(stats.days) 天")
-                    .font(.quizSans(11))
+        let weakest = Array(store.weakestBanks.prefix(2))
+
+        return HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(stats.total)")
+                    .font(.quizSerif(24))
+                    .foregroundColor(Palette.primary)
+                    .contentTransition(.numericText())
+                Text("本周答题")
+                    .font(.quizSans(9.5))
                     .foregroundColor(Palette.muted)
             }
 
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(stats.total)")
-                        .font(.quizSerif(36))
-                        .foregroundColor(Palette.primary)
-                    Text("本周答题")
-                        .font(.quizSans(11))
-                        .foregroundColor(Palette.muted)
-                }
-                .frame(width: 86, alignment: .leading)
-
-                Rectangle()
-                    .fill(Palette.line2)
-                    .frame(width: 1, height: 42)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(stats.rate == nil ? "—" : "\(stats.rate ?? 0)%")
-                        .font(.quizSerif(22))
-                        .foregroundColor(Palette.accent)
-                    Text("正确率")
-                        .font(.quizSans(11))
-                        .foregroundColor(Palette.muted)
-                }
-
-                Spacer()
-
-                ZStack {
-                    Circle()
-                        .fill(Palette.primary.opacity(0.07))
-                        .frame(width: 46, height: 46)
-                    Image(systemName: stats.days >= 5 ? "flame.fill" : "leaf.fill")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundColor(stats.days >= 5 ? Palette.accent : Palette.primary)
-                }
-            }
-        }
-        .padding(18)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Palette.card)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Palette.line, lineWidth: 1)
-                )
-        )
-    }
-
-    // MARK: - 薄弱
-
-    private var weakSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("薄弱环节")
-                .font(.quizSerif(19))
-                .foregroundColor(Palette.ink)
-
-            if store.weakestBanks.isEmpty {
-                Text("完成一轮练习后，这里会按题库正确率给出排序。")
-                    .font(.quizSans(12))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(stats.rate == nil ? "—" : "\(stats.rate ?? 0)%")
+                    .font(.quizSerif(24))
+                    .foregroundColor(Palette.accent)
+                    .contentTransition(.numericText())
+                Text("正确率")
+                    .font(.quizSans(9.5))
                     .foregroundColor(Palette.muted)
-                    .padding(.vertical, 6)
-            } else {
-                VStack(spacing: 13) {
-                    ForEach(store.weakestBanks) { bank in
+            }
+
+            Rectangle()
+                .fill(Palette.line2)
+                .frame(width: 1, height: 34)
+
+            VStack(alignment: .leading, spacing: 6) {
+                if weakest.isEmpty {
+                    Text("练完一轮后，这里按正确率排薄弱题库")
+                        .font(.quizSans(9.5))
+                        .foregroundColor(Palette.muted)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ForEach(weakest) { bank in
                         let progress = store.bankProgress(bank)
-                        HStack(spacing: 10) {
+                        HStack(spacing: 6) {
                             Text(bank.name)
-                                .font(.quizSans(12.5, weight: .medium))
+                                .font(.quizSans(9.5))
                                 .foregroundColor(Palette.ink2)
-                                .frame(width: 104, alignment: .leading)
                                 .lineLimit(1)
-                            ProgressTrack(value: progress.percent, height: 5, low: true)
-                            Text(progress.rate == nil ? "未练" : "\(progress.rate ?? 0)%")
-                                .font(.quizSans(11.5, weight: .semibold))
+                                .frame(width: 44, alignment: .leading)
+                            ProgressTrack(value: progress.percent, height: 3, low: true)
+                            Text(progress.rate == nil ? "—" : "\(progress.rate ?? 0)%")
+                                .font(.quizSans(9, weight: .semibold))
                                 .foregroundColor(Palette.accent)
-                                .frame(width: 38, alignment: .trailing)
+                                .frame(width: 26, alignment: .trailing)
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 15)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Palette.card)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(Palette.line, lineWidth: 1)
-                        )
-                )
             }
+            .frame(maxWidth: .infinity)
         }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Palette.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Palette.line, lineWidth: 1)
+                )
+        )
     }
 }
 

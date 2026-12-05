@@ -5,6 +5,9 @@ struct QuizView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var confirmSubmit = false
     @State private var confirmExit = false
+    @State private var appeared = false
+    @State private var slideDir: CGFloat = 1
+    @State private var sheetAppeared = false
 
     private var compact: Bool { sizeClass == .compact }
 
@@ -16,7 +19,14 @@ struct QuizView: View {
                 VStack(spacing: 0) {
                     topBar
                     progressBar
-                    questionCard
+                    ZStack(alignment: .top) {
+                        questionCard
+                            .id(store.index)
+                            .transition(.asymmetric(
+                                insertion: .offset(x: slideDir > 0 ? 28 : -28).combined(with: .opacity),
+                                removal: .offset(x: slideDir > 0 ? -20 : 20).combined(with: .opacity)
+                            ))
+                    }
                 }
                 .frame(maxWidth: 1100)
                 .padding(.horizontal, compact ? 16 : 24)
@@ -25,6 +35,7 @@ struct QuizView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 bottomBar
+                    .modifier(StaggerIn(index: 0, appeared: appeared, base: 0.24))
                     .padding(.horizontal, compact ? 16 : 24)
                     .padding(.bottom, 10)
                     .frame(maxWidth: 1100)
@@ -39,6 +50,15 @@ struct QuizView: View {
 
             if store.sheetOpen {
                 answerSheet
+            }
+        }
+        .onAppear { appeared = true }
+        .onChange(of: store.sheetOpen) { _, open in
+            if open {
+                sheetAppeared = false
+                DispatchQueue.main.async { sheetAppeared = true }
+            } else {
+                sheetAppeared = false
             }
         }
         .alert("还有 \(store.unansweredCount) 题未作答", isPresented: $confirmSubmit) {
@@ -172,6 +192,7 @@ struct QuizView: View {
                     }
                 }
                 .padding(.bottom, 18)
+                .modifier(StaggerIn(index: 0, appeared: appeared, base: 0.04))
 
                 Text(question.stem)
                     .font(.quizSans(compact ? 18.5 : 22, weight: .semibold))
@@ -179,6 +200,7 @@ struct QuizView: View {
                     .lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 24)
+                    .modifier(StaggerIn(index: 1, appeared: appeared, base: 0.04))
 
                 if question.isFillLike {
                     fillBlankBlock(question: question, revealed: answer != nil) {
@@ -199,6 +221,7 @@ struct QuizView: View {
                             ) {
                                 store.choose(key)
                             }
+                            .modifier(StaggerIn(index: optionIndex + 2, appeared: appeared, base: 0.04))
                         }
                         if question.isMulti && store.mode == .practice && !isLocked {
                             Button("提交本题") { store.submitMulti() }
@@ -400,7 +423,8 @@ struct QuizView: View {
     private var bottomBar: some View {
         HStack(spacing: 12) {
             Button {
-                store.previous()
+                slideDir = -1
+                withAnimation(BookQMotion.animation(BookQMotion.page)) { store.previous() }
             } label: {
                 Text("上一题")
                     .frame(minWidth: 100)
@@ -413,7 +437,8 @@ struct QuizView: View {
 
             Button {
                 if store.index + 1 < store.queue.count {
-                    store.next()
+                    slideDir = 1
+                    withAnimation(BookQMotion.animation(BookQMotion.page)) { store.next() }
                 } else if store.mode == .exam && store.unansweredCount > 0 {
                     confirmSubmit = true
                 } else {
@@ -557,7 +582,8 @@ struct QuizView: View {
         }
 
         return Button {
-            store.jump(to: position)
+            slideDir = position >= store.index ? 1 : -1
+            withAnimation(BookQMotion.animation(BookQMotion.page)) { store.jump(to: position) }
         } label: {
             Text("\(position + 1)")
                 .font(.quizSans(13, weight: .semibold))
@@ -572,6 +598,12 @@ struct QuizView: View {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .stroke(current ? Palette.primary : Palette.line,
                                 lineWidth: current ? 2 : 1)
+                )
+                .opacity(sheetAppeared ? 1 : 0)
+                .offset(y: sheetAppeared ? 0 : 6)
+                .animation(
+                    .easeOut(duration: 0.24).delay(min(Double(position) * 0.012, 0.34)),
+                    value: sheetAppeared
                 )
         }
         .buttonStyle(.plain)
